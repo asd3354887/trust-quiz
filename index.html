@@ -217,9 +217,31 @@ function simCard(rm) {
     ${SUBS.map(s => `<button class="primary" data-act="sstart" data-arg="${s}">${SHORT[s]}（${NQ(s)} 題 ${subjMin(s)} 分）</button>`).join('')}
     <div class="mut">${SUBS.filter(s => rm('sim-' + s)).map(s => SHORT[s] + rm('sim-' + s)).join('<br>')}</div></div>`;
 }
+function withOptMap(q, map) {
+  if (!q || !map || !q.opts) return q;
+  const opts = map.map(i => q.opts[i]);
+  let ans = q.ans;
+  if (Array.isArray(ans)) ans = ans.map(a => map.indexOf(a - 1) + 1);
+  else if (ans != null) ans = map.indexOf(ans - 1) + 1;
+  return Object.assign({}, q, {opts, ans});
+}
+function mockOptMaps(ids) {
+  if (!S.prefs.mshuf) return null;
+  const m = {};
+  ids.forEach(id => {
+    const q = ITEMS[id];
+    if (!q || !q.opts || !q.opts.length) return;
+    const idx = q.opts.map((_, i) => i);
+    m[id] = shuffle(idx);
+  });
+  return m;
+}
 function paperFromCur(c) {
-  if (c.ids) return {id: c.pid, name: c.name, min: c.min, items: c.ids.map(id => ITEMS[id]).filter(Boolean)};
-  return paperOf(c.pid);
+  const base = c.ids
+    ? {id: c.pid, name: c.name, min: c.min, items: c.ids.map(id => ITEMS[id]).filter(Boolean)}
+    : paperOf(c.pid);
+  if (!base || !c.omap) return base;
+  return Object.assign({}, base, {items: base.items.map(q => withOptMap(q, c.omap[q.id]))});
 }
 const SUBJ = {}, SHORT = {};
 SUBS.forEach(s => { SUBJ[s] = CFG.subj[s].name; SHORT[s] = CFG.subj[s].short; });
@@ -232,6 +254,7 @@ const paperOf = id => DATA.mock.find(p => p.id === id);
 const isOk = (q, a) => q.ans == null || a === q.ans || (Array.isArray(q.ans) && q.ans.includes(a));
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const mockOrder = ids => S.prefs.mshuf ? shuffle([...ids]) : [...ids];
+const mockShuffleNote = () => S.prefs.mshuf ? '、題目與選項皆隨機順序' : '';
 const fmt = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
 let view = 'home', tab = 'plan', sess = null, result = null, timerId = null;
@@ -258,8 +281,8 @@ function home() {
   view = 'home'; sess = null; stopTimer();
   if (tab === 'ana') tab = 'stats';
   const tabs = [['plan', '📅 每日'], ['practice', '📝 練習'], ['mock', '⏱ 模擬'], ['wrong', '❌ 錯題'], ['stats', '📊 紀錄']];
-  let h = `<header><div class="hrow"><a class="hub" href="https://asd3354887.github.io/">← 考照入口</a><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796233655">📖 筆記</a>
-    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796233655">🔢 數字</a><a href="answers.html?v=1796233655">✅ 解析</a>
+  let h = `<header><div class="hrow"><a class="hub" href="https://asd3354887.github.io/">← 考照入口</a><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796236045">📖 筆記</a>
+    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796236045">🔢 數字</a><a href="answers.html?v=1796236045">✅ 解析</a>
     <a href="https://asd3354887.github.io/">考照入口</a></div></details>
     </span></div><nav>${tabs.map(([k, v]) =>
     `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${v}</button>`).join('')}</nav></header><main>`;
@@ -376,9 +399,9 @@ const dayTime = di => planStartMs() + di * 86400000;
 const dayOpen = di => di <= todayIdx() || !!(S.plan.open || {})[di];
 const dayStart = di => Math.min(dayTime(di), (S.plan.open || {})[di] || Infinity);
 function noteHref(prefix) {
-  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796233655`;
+  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796236045`;
   const ids = [].concat(prefix).map(p => Object.keys(NOTE).find(t => t.startsWith(p))).filter(Boolean).map(k => NOTE[k]);
-  return `note.html?v=1796233655${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
+  return `note.html?v=1796236045${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
 }
 /* 錯題／解析「看本章考點」→ note.html?only=<slug>
  * slug＝筆記 h3 的 id：
@@ -389,7 +412,7 @@ function noteChHref(ch) {
   let id = ch;
   const hit = Object.keys(NOTE).find(t => t === ch || t.startsWith(ch));
   if (hit) id = NOTE[hit];
-  return `note.html?v=1796233655&only=${encodeURIComponent(id)}`;
+  return `note.html?v=1796236045&only=${encodeURIComponent(id)}`;
 }
 function todayIdx() {
   ensurePlan();
@@ -605,7 +628,7 @@ function mockTab() {
   if (S.day) { S.day = null; if (S.cur && S.cur.day) S.cur = null; save(); }
   const need = SUBS.map(s => `${SHORT[s]}≥70`).join('、');
   h += `<div class="card mut">⏱ 限時・交卷才看答案・真考兩科合計 140 分合格、任一科不得低於 60 分（每科以 70 分為目標：${need}）。錯題進錯題本。
-    <label style="display:inline;margin-left:8px"><input type="checkbox" data-pref="mshuf" ${S.prefs.mshuf ? 'checked' : ''}> 新開卷隨機順序</label></div>`;
+    <label style="display:inline;margin-left:8px"><input type="checkbox" data-pref="mshuf" ${S.prefs.mshuf ? 'checked' : ''}> 新開卷題目＋選項隨機</label></div>`;
   const rm = k => S.mock[k] ? ` · 最高 ${S.mock[k].best} 分 · 做過 ${S.mock[k].times} 次` : '';
   h += `${simCard(rm)}`;
   const paperRow = p => {
@@ -1138,14 +1161,17 @@ function act(a, arg) {
       if (S.cur && !confirm('會放棄目前未完成的模擬考，確定開始新的一份？')) return;
       S.day = null;
       const p = paperOf(arg);
-      if (!confirm(`${p.name}\n限時 ${p.min} 分鐘${S.prefs.mshuf ? '、題目隨機順序' : ''}，按確定開始計時。`)) return;
-      S.cur = {pid: p.id, ids: mockOrder(p.items.map(q => q.id)), name: p.name, min: p.min, ans: {}, i: 0, start: Date.now(), end: Date.now() + p.min * 60000}; save(); showMock(); break; }
+      if (!confirm(`${p.name}\n限時 ${p.min} 分鐘${mockShuffleNote()}，按確定開始計時。`)) return;
+      { const ids = mockOrder(p.items.map(q => q.id));
+        S.cur = {pid: p.id, ids, omap: mockOptMaps(ids), name: p.name, min: p.min, ans: {}, i: 0, start: Date.now(), end: Date.now() + p.min * 60000}; }
+      save(); showMock(); break; }
     case 'sstart': {
       if (S.cur && !confirm('會放棄目前未完成的模擬考，確定開始新的一份？')) return;
       S.day = null;
       const min = subjMin(arg), name = `仿真模擬考 ${SHORT[arg]}`, g = genSim(arg);
-      if (!confirm(`${name}\n限時 ${min} 分鐘${S.prefs.mshuf ? '、題目隨機順序' : ''}，按確定開始計時。\n（其中 ${g.fresh} 題是你還沒做過的）`)) return;
-      S.cur = {pid: `sim-${arg}`, ids: mockOrder(g.ids), name, min, fresh: g.fresh, ans: {}, i: 0, start: Date.now(), end: Date.now() + min * 60000};
+      if (!confirm(`${name}\n限時 ${min} 分鐘${mockShuffleNote()}，按確定開始計時。\n（其中 ${g.fresh} 題是你還沒做過的）`)) return;
+      { const ids = mockOrder(g.ids);
+        S.cur = {pid: `sim-${arg}`, ids, omap: mockOptMaps(ids), name, min, fresh: g.fresh, ans: {}, i: 0, start: Date.now(), end: Date.now() + min * 60000}; }
       save(); showMock(); break; }
     case 'bstart': { const B = boostList(arg);
       startSession(B.list, `${SHORT[arg]}｜提分衝刺（這份粗估值 ${B.gain.toFixed(1)} 分）`, 'hot'); break; }
@@ -1415,7 +1441,7 @@ function syncCard() {
 }
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(true); }, PULL_GAP);
 
-const PAGE_VER = '1796233655';
+const PAGE_VER = '1796236045';
 /* 總入口進來常吃到瀏覽器舊 HTML；?_= 只用來強迫抓新，進站後立刻從網址列拿掉 */
 (function () {
   try {
