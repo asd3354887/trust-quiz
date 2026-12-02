@@ -87,14 +87,14 @@ const PRI_CH = {
 const isPriCh = (s, ch) => !!(PRI_CH[s] || []).some(re => re.test(ch || ''));
 const BOOST_PRESETS = {
   law: [
-    {label: '⚡法規① 全部題＋錯的', star: 0, pat: 'wrong', mode: 'weak'},
-    {label: '🔢法規② 全部題＋數字', star: 0, pat: 'num', mode: 'weak'},
-    {label: '📚法規③ 全部題（不限句型）', star: 0, pat: '', mode: 'new'},
+    {label: '⚡法規① 錯的／非屬', star: 0, pat: 'wrong', mode: 'weak'},
+    {label: '🔢法規② 數字／期限', star: 0, pat: 'num', mode: 'weak'},
+    {label: '📚法規③ 全部題（未做）', star: 0, pat: '', mode: 'new'},
   ],
   prac: [
     {label: '⭐實務① 高頻鎖分', star: 1, pat: '', mode: 'weak'},
-    {label: '🔥實務② 全部題拉分', star: 0, pat: '', mode: 'new'},
-    {label: '❌實務③ 錯的／非屬', star: 0, pat: 'wrong', mode: 'weak'},
+    {label: '❌實務② 錯的／非屬', star: 0, pat: 'wrong', mode: 'weak'},
+    {label: '🔥實務③ 全部題拉分', star: 0, pat: '', mode: 'new'},
   ],
 };
 const save = quiet => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (!quiet) markDirty(); };
@@ -480,8 +480,8 @@ function practiceTab() {
   const patOpts = [['', '全部句型']].concat(Object.keys(PAT_LABEL).map(k => [k, PAT_LABEL[k]]));
   const presets = BOOST_PRESETS[p.s] || [
     {label: '⭐① 高頻鎖分', star: 1, pat: '', mode: 'weak'},
-    {label: '🔥② 全部題拉分', star: 0, pat: '', mode: 'new'},
-    {label: '❌③ 錯的／非屬', star: 0, pat: 'wrong', mode: 'weak'},
+    {label: '❌② 錯的／非屬', star: 0, pat: 'wrong', mode: 'weak'},
+    {label: '🔥③ 全部題拉分', star: 0, pat: '', mode: 'new'},
   ];
   const tip = p.s === 'law'
     ? '⚡ 題目＝台灣金融研訓院公布的歷屆試題 第 41–62 期（共 21 期），同一題跨期合併；⭐ 越多＝考過越多期（⭐ 2–3期、⭐⭐ 4–5期、⭐⭐⭐ 6期以上）。主庫＝第 51–62 期；另併入第 41–46 期、第 48–50 期舊題 554 題（只收主庫沒出現過、規定沒改的），練習標 📜。每題附解析；⚠＝依現行法規要注意或官方答案有疑義（考試以官方答案為準）。'
@@ -1257,7 +1257,7 @@ function syncCard() {
 }
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(true); }, PULL_GAP);
 
-const PAGE_VER = '1796230503';
+const PAGE_VER = '1796230975';
 /* 總入口進來常吃到瀏覽器舊 HTML；?_= 只用來強迫抓新，進站後立刻從網址列拿掉 */
 (function () {
   try {
