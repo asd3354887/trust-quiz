@@ -224,7 +224,13 @@ function withOptMap(q, map) {
   let ans = q.ans;
   if (Array.isArray(ans)) ans = ans.map(a => map.indexOf(a - 1) + 1);
   else if (ans != null) ans = map.indexOf(ans - 1) + 1;
-  return Object.assign({}, q, {opts, ans});
+  // 解析常寫「選項N」＝原始卷序；選項洗牌後改成畫面上的號碼，避免對不上
+  const remap = s => String(s).replace(/選項([1-4])/g, (_, n) => {
+    const d = map.indexOf(+n - 1) + 1;
+    return d > 0 ? `選項${d}` : `選項${n}`;
+  });
+  const exp = q.exp ? q.exp.map(remap) : q.exp;
+  return Object.assign({}, q, {opts, ans, exp});
 }
 function mockOptMaps(ids) {
   if (!S.prefs.mshuf) return null;
@@ -282,8 +288,8 @@ function home() {
   view = 'home'; sess = null; stopTimer();
   if (tab === 'ana') tab = 'stats';
   const tabs = [['plan', '📅 每日'], ['practice', '📝 練習'], ['mock', '⏱ 模擬'], ['wrong', '❌ 錯題'], ['stats', '📊 紀錄']];
-  let h = `<header><div class="hrow"><a class="hub" href="https://asd3354887.github.io/">← 考照入口</a><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796329321">📖 筆記</a>
-    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796329321">🔢 數字</a><a href="answers.html?v=1796329321">✅ 解析</a>
+  let h = `<header><div class="hrow"><a class="hub" href="https://asd3354887.github.io/">← 考照入口</a><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796330498">📖 筆記</a>
+    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796330498">🔢 數字</a><a href="answers.html?v=1796330498">✅ 解析</a>
     <a href="https://asd3354887.github.io/">考照入口</a></div></details>
     </span></div><nav>${tabs.map(([k, v]) =>
     `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${v}</button>`).join('')}</nav></header><main>`;
@@ -400,9 +406,9 @@ const dayTime = di => planStartMs() + di * 86400000;
 const dayOpen = di => di <= todayIdx() || !!(S.plan.open || {})[di];
 const dayStart = di => Math.min(dayTime(di), (S.plan.open || {})[di] || Infinity);
 function noteHref(prefix) {
-  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796329321`;
+  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796330498`;
   const ids = [].concat(prefix).map(p => Object.keys(NOTE).find(t => t.startsWith(p))).filter(Boolean).map(k => NOTE[k]);
-  return `note.html?v=1796329321${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
+  return `note.html?v=1796330498${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
 }
 /* 錯題／解析「看本章考點」→ note.html?only=<slug>
  * slug＝筆記 h3 的 id：
@@ -413,7 +419,7 @@ function noteChHref(ch) {
   let id = ch;
   const hit = Object.keys(NOTE).find(t => t === ch || t.startsWith(ch));
   if (hit) id = NOTE[hit];
-  return `note.html?v=1796329321&only=${encodeURIComponent(id)}`;
+  return `note.html?v=1796330498&only=${encodeURIComponent(id)}`;
 }
 function todayIdx() {
   ensurePlan();
@@ -1452,7 +1458,7 @@ function syncCard() {
 }
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(true); }, PULL_GAP);
 
-const PAGE_VER = '1796329321';
+const PAGE_VER = '1796330498';
 /* 總入口進來常吃到瀏覽器舊 HTML；?_= 只用來強迫抓新，進站後立刻從網址列拿掉 */
 (function () {
   try {
