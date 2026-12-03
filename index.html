@@ -282,8 +282,8 @@ function home() {
   view = 'home'; sess = null; stopTimer();
   if (tab === 'ana') tab = 'stats';
   const tabs = [['plan', '📅 每日'], ['practice', '📝 練習'], ['mock', '⏱ 模擬'], ['wrong', '❌ 錯題'], ['stats', '📊 紀錄']];
-  let h = `<header><div class="hrow"><a class="hub" href="https://asd3354887.github.io/">← 考照入口</a><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796265381">📖 筆記</a>
-    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796265381">🔢 數字</a><a href="answers.html?v=1796265381">✅ 解析</a>
+  let h = `<header><div class="hrow"><a class="hub" href="https://asd3354887.github.io/">← 考照入口</a><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796329321">📖 筆記</a>
+    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796329321">🔢 數字</a><a href="answers.html?v=1796329321">✅ 解析</a>
     <a href="https://asd3354887.github.io/">考照入口</a></div></details>
     </span></div><nav>${tabs.map(([k, v]) =>
     `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${v}</button>`).join('')}</nav></header><main>`;
@@ -400,9 +400,9 @@ const dayTime = di => planStartMs() + di * 86400000;
 const dayOpen = di => di <= todayIdx() || !!(S.plan.open || {})[di];
 const dayStart = di => Math.min(dayTime(di), (S.plan.open || {})[di] || Infinity);
 function noteHref(prefix) {
-  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796265381`;
+  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796329321`;
   const ids = [].concat(prefix).map(p => Object.keys(NOTE).find(t => t.startsWith(p))).filter(Boolean).map(k => NOTE[k]);
-  return `note.html?v=1796265381${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
+  return `note.html?v=1796329321${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
 }
 /* 錯題／解析「看本章考點」→ note.html?only=<slug>
  * slug＝筆記 h3 的 id：
@@ -413,7 +413,7 @@ function noteChHref(ch) {
   let id = ch;
   const hit = Object.keys(NOTE).find(t => t === ch || t.startsWith(ch));
   if (hit) id = NOTE[hit];
-  return `note.html?v=1796265381&only=${encodeURIComponent(id)}`;
+  return `note.html?v=1796329321&only=${encodeURIComponent(id)}`;
 }
 function todayIdx() {
   ensurePlan();
@@ -877,9 +877,10 @@ function qCard(q, a, reveal, label) {
   const patTag = q.pat && PAT_LABEL[q.pat] ? `　〔${PAT_LABEL[q.pat]}〕` : '';
   const meta = label || (q.old ? `${q.id}　${q.star ? '⭐'.repeat(q.star) + '　' : ''}📜 舊題 出現 ${q.n} 屆　${esc(q.ch)}${patTag}` : q.ch ? `${q.id}　${q.star ? '⭐'.repeat(q.star) + '　' : ''}出現 ${q.n} 屆　${esc(q.ch)}${patTag}` : `${q.id}${patTag}`);
   let h = `<div class="card"><div class="meta">${meta}</div><div class="stem">${esc(q.stem)}</div><div class="opts">`;
-  const lock = a !== undefined; // 已作答（含未作答用 0）才鎖選項
-  const peek = !!S.prefs.peek && view === 'sess' && !lock;
-  const shown = (reveal && lock) || peek;
+  // 模擬考（reveal=false）交卷前可改選；練習顯示解析後才鎖
+  const lock = reveal && a !== undefined;
+  const peek = !!S.prefs.peek && view === 'sess' && a === undefined;
+  const shown = (reveal && a !== undefined) || peek;
   const picked = a != null && a !== 0;
   q.opts.forEach((o, k) => {
     const n = k + 1;
@@ -1451,7 +1452,7 @@ function syncCard() {
 }
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(true); }, PULL_GAP);
 
-const PAGE_VER = '1796265381';
+const PAGE_VER = '1796329321';
 /* 總入口進來常吃到瀏覽器舊 HTML；?_= 只用來強迫抓新，進站後立刻從網址列拿掉 */
 (function () {
   try {
