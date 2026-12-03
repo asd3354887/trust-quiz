@@ -75,11 +75,12 @@ const KEY = CFG.key;
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 S = Object.assign({rec: {}, wrong: {}, fav: {}, mock: {}, hist: [], cur: null, sprint: {},
-                   prefs: {s: SUBS[0], star: 1, mode: 'all', pat: '', shuf: false, mshuf: false}, plan: {chk: {}, snap: {}}}, S || {});
+                   prefs: {s: SUBS[0], star: 1, mode: 'all', pat: '', shuf: false, mshuf: false, peek: false}, plan: {chk: {}, snap: {}}}, S || {});
 /* localStorage 若曾寫入 prefs:null／plan:null，Object.assign 會蓋掉預設 → 進站空白 */
-S.prefs = Object.assign({s: SUBS[0], star: 1, mode: 'all', pat: '', shuf: false, mshuf: false}, (S.prefs && typeof S.prefs === 'object') ? S.prefs : {});
+S.prefs = Object.assign({s: SUBS[0], star: 1, mode: 'all', pat: '', shuf: false, mshuf: false, peek: false}, (S.prefs && typeof S.prefs === 'object') ? S.prefs : {});
 S.plan = Object.assign({chk: {}, snap: {}}, (S.plan && typeof S.plan === 'object') ? S.plan : {});
 if (S.prefs.mshuf == null) S.prefs.mshuf = false;
+if (S.prefs.peek == null) S.prefs.peek = false;
 if (S.prefs.pat == null) S.prefs.pat = '';
 if (!SUBS.includes(S.prefs.s)) S.prefs.s = SUBS[0];
 if (!S.sprint) S.sprint = {};
@@ -281,8 +282,8 @@ function home() {
   view = 'home'; sess = null; stopTimer();
   if (tab === 'ana') tab = 'stats';
   const tabs = [['plan', '📅 每日'], ['practice', '📝 練習'], ['mock', '⏱ 模擬'], ['wrong', '❌ 錯題'], ['stats', '📊 紀錄']];
-  let h = `<header><div class="hrow"><a class="hub" href="https://asd3354887.github.io/">← 考照入口</a><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796236045">📖 筆記</a>
-    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796236045">🔢 數字</a><a href="answers.html?v=1796236045">✅ 解析</a>
+  let h = `<header><div class="hrow"><a class="hub" href="https://asd3354887.github.io/">← 考照入口</a><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796265381">📖 筆記</a>
+    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796265381">🔢 數字</a><a href="answers.html?v=1796265381">✅ 解析</a>
     <a href="https://asd3354887.github.io/">考照入口</a></div></details>
     </span></div><nav>${tabs.map(([k, v]) =>
     `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${v}</button>`).join('')}</nav></header><main>`;
@@ -399,9 +400,9 @@ const dayTime = di => planStartMs() + di * 86400000;
 const dayOpen = di => di <= todayIdx() || !!(S.plan.open || {})[di];
 const dayStart = di => Math.min(dayTime(di), (S.plan.open || {})[di] || Infinity);
 function noteHref(prefix) {
-  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796236045`;
+  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796265381`;
   const ids = [].concat(prefix).map(p => Object.keys(NOTE).find(t => t.startsWith(p))).filter(Boolean).map(k => NOTE[k]);
-  return `note.html?v=1796236045${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
+  return `note.html?v=1796265381${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
 }
 /* 錯題／解析「看本章考點」→ note.html?only=<slug>
  * slug＝筆記 h3 的 id：
@@ -412,7 +413,7 @@ function noteChHref(ch) {
   let id = ch;
   const hit = Object.keys(NOTE).find(t => t === ch || t.startsWith(ch));
   if (hit) id = NOTE[hit];
-  return `note.html?v=1796236045&only=${encodeURIComponent(id)}`;
+  return `note.html?v=1796265381&only=${encodeURIComponent(id)}`;
 }
 function todayIdx() {
   ensurePlan();
@@ -588,6 +589,7 @@ function practiceTab() {
     p.mode === 'all' ? '含已做' : p.mode === 'new' ? '未做' : '弱項',
     p.pat ? (PAT_LABEL[p.pat] || p.pat) : '各句型',
     p.shuf ? '隨機' : null,
+    p.peek ? '直接顯示答案' : null,
   ].filter(Boolean).join(' · ');
   const sp = sprintStats(p.s);
   let h = `<div class="card"><div class="seg">${SUBS.map(s =>
@@ -604,6 +606,7 @@ function practiceTab() {
     <label>範圍 <select data-pref="mode"><option value="all">全部</option><option value="new">只做沒做過</option><option value="weak">沒做過＋上次錯</option></select></label>
     <label>句型 <select data-pref="pat">${patOpts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
     <label><input type="checkbox" data-pref="shuf" ${p.shuf ? 'checked' : ''}> 隨機</label>
+    <label><input type="checkbox" data-pref="peek" ${p.peek ? 'checked' : ''}> 直接顯示答案</label>
     </div></details>
     <div class="mut" style="margin-top:8px">${tip}</div></div>`;
   [''].concat(chs).forEach(ch => {
@@ -874,19 +877,22 @@ function qCard(q, a, reveal, label) {
   const patTag = q.pat && PAT_LABEL[q.pat] ? `　〔${PAT_LABEL[q.pat]}〕` : '';
   const meta = label || (q.old ? `${q.id}　${q.star ? '⭐'.repeat(q.star) + '　' : ''}📜 舊題 出現 ${q.n} 屆　${esc(q.ch)}${patTag}` : q.ch ? `${q.id}　${q.star ? '⭐'.repeat(q.star) + '　' : ''}出現 ${q.n} 屆　${esc(q.ch)}${patTag}` : `${q.id}${patTag}`);
   let h = `<div class="card"><div class="meta">${meta}</div><div class="stem">${esc(q.stem)}</div><div class="opts">`;
-  const shown = reveal && a !== undefined;
+  const lock = a !== undefined; // 已作答（含未作答用 0）才鎖選項
+  const peek = !!S.prefs.peek && view === 'sess' && !lock;
+  const shown = (reveal && lock) || peek;
+  const picked = a != null && a !== 0;
   q.opts.forEach((o, k) => {
     const n = k + 1;
     let c = '';
-    if (shown) { if (isOk(q, n)) c = 'ok'; else if (n === a) c = 'bad'; }
+    if (shown) { if (isOk(q, n)) c = 'ok'; else if (picked && n === a) c = 'bad'; }
     else if (a === n) c = 'sel';
-    h += `<button class="opt ${c}" data-act="pick" data-arg="${n}" ${shown ? 'disabled' : ''}><b>(${n})</b> ${esc(o)}</button>`;
+    h += `<button class="opt ${c}" data-act="pick" data-arg="${n}" ${lock ? 'disabled' : ''}><b>(${n})</b> ${esc(o)}</button>`;
   });
   h += '</div>';
   if (shown) {
-    const ok = a !== 0 && isOk(q, a);
-    const tag = a === 0 ? '— 未作答' : ok ? '✔ 答對' : '✘ 答錯';
-    h += `<div class="exp ${ok ? 'ok' : 'bad'}" id="exp"><div class="res">${tag}　正解 ${q.ans ? [].concat(q.ans).map(k => `(${k}) ${esc(q.opts[k - 1])}`).join('　') : '送分題（任何答案都算對）'}</div>
+    const ok = picked && isOk(q, a);
+    const tag = !picked ? (peek ? '📌 正解（可再選記進度）' : '— 未作答') : ok ? '✔ 答對' : '✘ 答錯';
+    h += `<div class="exp ${ok ? 'ok' : (peek ? '' : 'bad')}" id="exp"><div class="res">${tag}　正解 ${q.ans ? [].concat(q.ans).map(k => `(${k}) ${esc(q.opts[k - 1])}`).join('　') : '送分題（任何答案都算對）'}</div>
       ${q.exp.map(e => `<p${e.startsWith('✔') ? ' class="fix"' : ''}>${esc(e)}</p>`).join('')}${q.refs ? `<p class="refs">歷屆出處：${esc(q.refs)}</p>` : ''}
       ${q.ch ? `<p><a class="btnlink" href="${noteChHref(q.ch)}" target="_blank" rel="noopener">本章考點</a></p>` : ''}</div>`;
   }
@@ -926,7 +932,9 @@ function sessCard() {
 function showQ(top) {
   const q = sess.list[sess.i], a = sess.ans[q.id];
   app.innerHTML = `<header class="bar"><button data-act="home">← 返回</button><span>${esc(sess.title)}<br>${sess.i + 1} / ${sess.list.length}</span>
-    <button class="fav" data-act="fav">${S.fav[q.id] ? '★' : '☆'}</button></header><main>${qCard(q, a, true)}${mkBar(sess.mk[q.id])}
+    <button class="fav" data-act="fav">${S.fav[q.id] ? '★' : '☆'}</button></header><main>
+    <div class="mut" style="margin:0 0 8px"><label style="display:inline"><input type="checkbox" data-pref="peek" ${S.prefs.peek ? 'checked' : ''}> 直接顯示答案</label></div>
+    ${qCard(q, a, true)}${mkBar(sess.mk[q.id])}
     <div class="nav"><button data-act="prev" ${sess.i === 0 ? 'disabled' : ''}>上一題</button>
     <button class="primary" data-act="next">${sess.i === sess.list.length - 1 ? '看結果' : '下一題'}</button></div>
     <button class="row" data-act="sgrid">📋 題號總覽（已答 ${Object.keys(sess.ans).length} / ${sess.list.length}，點題號可跳題）</button></main>`;
@@ -1256,8 +1264,10 @@ app.addEventListener('change', e => {
   }
   const k = e.target.dataset.pref;
   if (!k) return;
-  S.prefs[k] = (k === 'shuf' || k === 'mshuf') ? e.target.checked : k === 'star' ? +e.target.value : e.target.value;
-  save(); home();
+  S.prefs[k] = (k === 'shuf' || k === 'mshuf' || k === 'peek') ? e.target.checked : k === 'star' ? +e.target.value : e.target.value;
+  save();
+  if (k === 'peek' && view === 'sess' && sess) { showQ(false); return; }
+  home();
 });
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
@@ -1441,7 +1451,7 @@ function syncCard() {
 }
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(true); }, PULL_GAP);
 
-const PAGE_VER = '1796236045';
+const PAGE_VER = '1796265381';
 /* 總入口進來常吃到瀏覽器舊 HTML；?_= 只用來強迫抓新，進站後立刻從網址列拿掉 */
 (function () {
   try {
